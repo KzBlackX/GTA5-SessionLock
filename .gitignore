@@ -1,0 +1,8 @@
+# build caches
+.gocache/
+.gopath/
+__pycache__/
+*.pyc
+
+# local packages (rebuilt by CI)
+*.zip
