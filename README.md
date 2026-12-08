@@ -1,27 +1,14 @@
-# GTA5 战局锁 / PlayKit「加密战局」逆向笔记
+# GTA5 战局锁
 
 > **只想要成品**：下载 [`dist/GTA5-SessionLock.exe`](dist/GTA5-SessionLock.exe)
 > （Windows x64，单文件、无运行库依赖），双击按菜单操作。
 > 组队时房主「导出 startup.meta」、朋友「导入」，都重启游戏即可。
 > 打 `v*` tag 时 GitHub Actions 会自动构建并发布 Release。
 
-> 结论先说：**它不是加密，也不是防火墙/代理锁房，而是往游戏目录里塞一个
+> **它不是加密，也不是防火墙/代理锁房，而是往游戏目录里塞一个
 > `x64\data\startup.meta`，用「密码」改变本机的游戏内容指纹。**
 > R* 的匹配服务按内容指纹分池：指纹一样的人才会被放进同一个战局，
 > 指纹不一样的人连邀请都进不来。删掉文件就回到公开战局。
-
-截图里那个弹窗（雷神加速器内嵌、标注「本工具由第三方 [Playkit] 提供」）的
-三个要素，正好一一对应这件事：
-
-| 界面元素 | 实际做的事 |
-| --- | --- |
-| `游戏路径` + `选择` | 找到 `GTA5.exe` 所在根目录，确认 `x64\data` 存在 |
-| `房间密码` / `随机密码` / `复制` | 一个字符串，会被原样写进 `startup.meta` |
-| 「开启/解除加密后，请重启游戏让改动生效」 | 该文件只在**游戏启动时**被读取，指纹在启动时算好 |
-| `保存并开启加密` / `解除加密` | 写文件 / 删文件（或还原备份） |
-
-一个网络层的锁房工具不需要知道游戏装在哪、也不需要重启游戏。这两点基本就
-把实现方式钉死了。
 
 ---
 
@@ -87,28 +74,7 @@ GTA Online 是「R* 匹配服务 + 玩家间 P2P」。客户端在登录/建房�
 注意"朋友"不等于游戏内好友：能不能进只取决于文件，跟好友关系无关。
 反过来说，任何拿到这份文件的人（包括外挂玩家）都能进来——它不是权限系统。
 
-## 3. PlayKit 客户端大概长这样
-
-界面是 Web（雷神客户端内嵌页面），干活的是本地的一个 helper 进程/服务：
-
-1. **定位安装目录**：Steam 读 `HKCU\Software\Valve\Steam\SteamPath` +
-   `steamapps\libraryfolders.vdf` 里的所有库；Epic 读
-   `%ProgramData%\Epic\UnrealEngineLauncher\LauncherInstalled.dat`；
-   R* 读 `HKLM\SOFTWARE\WOW6432Node\Rockstar Games\<title>\InstallFolder`。
-   这就是"选择"按钮背后干的事。
-2. **写文件**：用内置模板替换密码，写成 UTF-8 无 BOM、无末尾换行；
-   写之前把已存在的 `startup.meta` 备份成 `.bak`，写之后回读校验。
-3. **状态**：`复制` 把密码塞剪贴板；`解除加密` 还原备份或删除文件；
-   检测到游戏在跑就提示重启（文件在启动时才会被读）。
-4. **版本模板**：Legacy 和 Enhanced 的 meta schema 不一样——Enhanced 的
-   `<Item>` 多了 `registerAs / locked / loadCompletely / ...` 字段，还有
-   `scaleform_frontend_gen9.rpf`。用错模板轻则无效，重则启动黑屏/报错
-   （社区里确实有 Enhanced 因为首行注释导致进不去、删掉首行才好的案例）。
-5. **互通性坑**：指纹是整份文件的哈希，所以**同一个战局的人必须用同一个
-   工具版本/同一份模板**。工具升级模板后，老版本和新版本的用户即使密码
-   一样也进不去同一个战局。正经做法是提供"导出文件"，让朋友直接覆盖。
-
-## 4. 风险
+## 3. 风险
 
 * **不是加密**：密码以明文躺在文件里，谁拿到文件谁就能进；也别用它传敏感信息。
 * **改游戏目录 = 改游戏文件**：属于 EULA 灰区。这个文件不注入进程、不改内存，
@@ -118,7 +84,7 @@ GTA Online 是「R* 匹配服务 + 玩家间 P2P」。客户端在登录/建房�
 
 ---
 
-## 5. 本仓库的参考实现
+## 4. 本仓库的参考实现
 
 `session_lock.py`，一个标准库实现的 CLI，把上面每一步都摊开写了：
 
@@ -138,13 +104,13 @@ python session_lock.py disable                   # 还原/删除，回到公开�
 * 只备份"不是本工具写的"原文件；`disable` 会还原它。别家工具写的文件不会被误删。
 * `verify` 会指出第一个差异字节，最常见的"差一个换行"会直接点出来。
 
-### 5.1 打包版（Windows 单文件 exe）
+### 5. 打包版（Windows 单文件 exe）
 
 `dist/GTA5-SessionLock.exe` 是 Go 静态编译的 x64 控制台程序，**单文件、无运行库依赖**，
 双击就是中文菜单：开启 / 随机密钥 / 导出 / 导入 / 校验 / 解除 / 换目录。
 
 * 源码在 [`go/main.go`](go/main.go)，Python 版在 [`session_lock.py`](session_lock.py)；
-* 使用说明（给朋友看的那份）：[`dist/使用说明.txt`](dist/使用说明.txt)；
+* 使用说明：[`dist/使用说明.txt`](dist/使用说明.txt)；
 * 导出的文件与 Python 版**逐字节相同**（同一密钥的 SHA-256 一致），两版可以混用；
 * CI：[`.github/workflows/build.yml`](.github/workflows/build.yml)，push 构建、打 tag 发 Release。
 
