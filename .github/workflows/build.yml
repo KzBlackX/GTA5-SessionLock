@@ -42,12 +42,18 @@ jobs:
           $LASTEXITCODE
           $out | Select-Object -First 3
 
+      # 中文文件名在 release 上传时会被改成 default.txt，先复制一份 ASCII 名
+      - name: Stage assets
+        working-directory: src
+        shell: bash
+        run: cp "dist/使用说明.txt" dist/GTA5-SessionLock-guide.txt
+
       - uses: actions/upload-artifact@v4
         with:
           name: GTA5-SessionLock
           path: |
             src/dist/GTA5-SessionLock.exe
-            src/dist/使用说明.txt
+            src/dist/GTA5-SessionLock-guide.txt
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -55,4 +61,4 @@ jobs:
         with:
           files: |
             src/dist/GTA5-SessionLock.exe
-            src/dist/使用说明.txt
+            src/dist/GTA5-SessionLock-guide.txt
