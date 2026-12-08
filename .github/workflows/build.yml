@@ -13,36 +13,46 @@ jobs:
   windows:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      # 这个仓库是 SHA-256 对象格式，actions/checkout 目前还 fetch 不了，
+      # 所以直接下 tarball，不依赖 git。
+      - name: Download source
+        shell: bash
+        run: |
+          curl -sSL -o src.tar.gz "https://codeload.github.com/${GITHUB_REPOSITORY}/tar.gz/${GITHUB_SHA}"
+          mkdir -p src
+          tar -xzf src.tar.gz -C src --strip-components=1
 
       - uses: actions/setup-go@v5
         with:
           go-version: "1.22"
-          cache-dependency-path: go/go.mod
+          cache: false
 
       - name: Build exe
-        working-directory: go
+        working-directory: src/go
         shell: bash
         run: |
           go vet ./...
           go build -trimpath -ldflags "-s -w" -o ../dist/GTA5-SessionLock.exe .
 
       - name: Smoke test
+        working-directory: src
         shell: pwsh
         run: |
-          .\dist\GTA5-SessionLock.exe -h | Select-Object -First 3
+          $out = & .\dist\GTA5-SessionLock.exe -h 2>&1
+          $LASTEXITCODE
+          $out | Select-Object -First 3
 
       - uses: actions/upload-artifact@v4
         with:
           name: GTA5-SessionLock
           path: |
-            dist/GTA5-SessionLock.exe
-            dist/使用说明.txt
+            src/dist/GTA5-SessionLock.exe
+            src/dist/使用说明.txt
 
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/GTA5-SessionLock.exe
-            dist/使用说明.txt
+            src/dist/GTA5-SessionLock.exe
+            src/dist/使用说明.txt
